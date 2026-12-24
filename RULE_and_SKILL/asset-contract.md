@@ -1,0 +1,415 @@
+# Logits — Asset Repository and Generation Contract
+
+## 1. Purpose
+
+This document defines how learning assets are authored, stored, validated, and published from the three repositories:
+
+- `logits_math`
+- `logits_intuition`
+- `logits_microCode`
+
+Every published asset must be understandable by the Logits application without repository-specific special cases. Repositories own content; Logits owns rendering, learner state, recommendations, and execution.
+
+## 2. Asset types and topic categories are different fields
+
+Every asset has exactly one primary `type`:
+
+- `math`
+- `intuition`
+- `micro_challenge`
+
+Full Problems are a fourth learner-facing type in the larger Logits product, but no fourth repository is introduced by this contract because none was named in the request. Full Problems should use their own integrated problem/judge source and the shared skill and versioning conventions.
+
+A `category` answers what the asset is about, not how the learner interacts with it. The initial topic categories are:
+
+- `logic`
+- `math`
+- `bits`
+- `strings`
+- `arrays`
+- `patterns`
+- `algorithms`
+- `structures`
+- `grids`
+
+An asset has one primary category and may have additional tags. Do not encode `math` as both the asset type and the only possible topic category.
+
+## 3. Repository layout
+
+Use one folder per asset. Keep IDs and folder slugs stable.
+
+```text
+logits_math/
+  README.md
+  manifest.json                 # generated index of published assets
+  schema/
+    meta.schema.json
+    playground.schema.json
+  assets/
+    modulo-and-remainders/
+      meta.json
+      content.md
+      playground.json
+      media/
+        number-line.svg
+
+logits_intuition/
+  README.md
+  schema/
+    meta.schema.json
+    playground.schema.json
+  assets/
+    extracting-digits/
+      meta.json
+      content.md
+      playground.json
+      media/
+        digit-trace.svg
+
+logits_microCode/
+  README.md
+  schema/
+    meta.schema.json
+    testcase.schema.json
+  assets/
+    extract-last-digit/
+      meta.json
+      content.md
+      starter.py
+      tests/
+        public.json
+      hints.md
+      reference_solution.py
+```
+
+Repository-specific schema copies should be generated from or checked against one shared canonical schema version. Do not let the three repositories drift independently.
+
+### File ownership
+
+| File | Required | Purpose |
+|---|---|---|
+| `manifest.json` | Yes for a published repository | Generated repository-level index of published assets and their versions/hashes. |
+| `meta.json` | Yes | Stable identity, type, title, difficulty, skills, prerequisites, version, status. |
+| `content.md` | Yes | Learner-facing explanation/task. |
+| `playground.json` | Math: normally yes; Intuition: normally yes | Declarative configuration for the selected reusable playground renderer. |
+| `starter.py` | Micro Challenge: yes | Exact starter code and function signature or stdin contract. |
+| `tests/public.json` | Micro Challenge: yes | Visible deterministic examples and checks. |
+| `tests/private.json` | Optional; keep private | Hidden checks. Never bundle in a public client asset. |
+| `hints.md` | Micro Challenge: recommended | Progressive hints, ordered from a nudge to a more direct hint. |
+| `reference_solution.py` | Authoring/validation only | Trusted solution used to validate testcases. Must not be shipped to learners. |
+| `media/` | Optional | Local images or SVGs required by the asset. Avoid external runtime dependencies. |
+
+An asset may omit an interaction only with an explicit reason in metadata or review notes. Math and Intuition should not become pages of text by default.
+
+## 4. Shared metadata contract
+
+Use JSON for metadata. A minimal shape is:
+
+```json
+{
+  "schema_version": 1,
+  "id": "modulo-and-remainders",
+  "type": "math",
+  "slug": "modulo-and-remainders",
+  "title": "Modulo and Remainders",
+  "summary": "Understand what a remainder tells you and how it changes with the divisor.",
+  "difficulty": "foundational",
+  "primary_category": "math",
+  "tags": ["arithmetic", "remainders", "number-theory"],
+  "skills": [
+    {
+      "id": "modulo",
+      "relationship": "teaches",
+      "importance": "primary"
+    }
+  ],
+  "prerequisites": [
+    {
+      "skill_id": "integer-division",
+      "required": false,
+      "provenance": "author_verified"
+    }
+  ],
+  "playground": {
+    "id": "modulo-explorer",
+    "config": "playground.json"
+  },
+  "version": 1,
+  "status": "draft",
+  "created_at": "2026-12-24T00:00:00Z",
+  "updated_at": "2026-12-24T00:00:00Z"
+}
+```
+
+The sample is illustrative. Use the agreed schema's actual allowed values and field names in implementation.
+
+### Repository manifest
+
+Each repository also has a generated `manifest.json`. It is the discovery entrypoint for Logits; the application should not need to crawl arbitrary repository folders or hard-code individual asset IDs. The manifest is generated by CI from assets that have passed validation and are marked `published`.
+
+```json
+{
+  "manifest_schema_version": 1,
+  "repository": "logits_math",
+  "asset_type": "math",
+  "generated_at": "2026-12-24T00:00:00Z",
+  "assets": [
+    {
+      "id": "modulo-and-remainders",
+      "version": 1,
+      "path": "assets/modulo-and-remainders/",
+      "meta": "assets/modulo-and-remainders/meta.json",
+      "content_hash": "sha256:<generated-by-ci>"
+    }
+  ]
+}
+```
+
+Manifest rules:
+
+- Include only validated, published assets. Draft and review assets are not learner-visible.
+- Keep the manifest sorted by stable asset ID for reproducible diffs.
+- Store the asset version and a content hash so ingestion can be idempotent.
+- Reject duplicate IDs and paths that escape the repository root.
+- Generate the manifest; do not ask an LLM to maintain it by hand.
+- On a repository update, compare manifest entries and ingest only added or changed assets. Archive removed assets explicitly rather than silently deleting their learner history.
+
+### Required fields
+
+| Field | Rule |
+|---|---|
+| `schema_version` | Positive integer; determines the metadata schema. |
+| `id` | Stable lowercase kebab-case ID. Never regenerate on every AI run. |
+| `type` | Exactly one of the supported asset types. Must match the repository. |
+| `slug` | Stable folder-safe identifier; normally equal to `id`. |
+| `title` | Specific and concise; avoid generic titles such as “Introduction to Math.” |
+| `summary` | One or two sentences describing the learning outcome. |
+| `difficulty` | Controlled value from the shared schema; do not invent synonyms. |
+| `primary_category` | One of the approved topic categories. |
+| `skills` | Stable skill IDs plus a typed relationship. |
+| `version` | Positive integer, incremented for learner-visible content changes. |
+| `status` | `draft`, `review`, `published`, or `archived`. New AI output starts as `draft`. |
+
+### Skill and relationship rules
+
+Use stable skill IDs such as `modulo`, `digit-extraction`, `accumulation`, `loops`, `string-indexing`, or `matrix-shape-compatibility`.
+
+Allowed asset-to-skill relationships should stay typed:
+
+- `teaches` — Math introduces or develops the concept.
+- `explains` — Intuition builds the mental model.
+- `practices` — Micro Challenge asks the learner to implement the skill.
+- `requires` — a Full Problem needs the skill.
+- `assesses` — a Full Problem provides evidence about the skill.
+
+Prerequisite links must record provenance:
+
+- `author_verified`
+- `reviewer_verified`
+- `ai_suggested`
+- `system_suggested`
+
+AI-generated prerequisites start as suggestions. Do not publish them as mandatory graph edges without validation. The prerequisite skill graph must remain acyclic. Semantic similarity is not proof of prerequisite dependency.
+
+## 5. Repository-specific rules
+
+### 5.1 `logits_math`
+
+A Math asset teaches a mathematical idea used in reasoning or programming.
+
+Required:
+
+- one explicit learning objective;
+- a precise explanation and consistent notation;
+- valid domain/range assumptions;
+- at least one verified worked example;
+- practice with verified answers;
+- a playground configuration when direct manipulation helps reveal the concept;
+- edge cases and boundaries that matter to the idea.
+
+Preferred playgrounds include number lines, parameter explorers, tables, graphs, geometric canvases, and matrix/grid labs.
+
+A Math asset must not become a formula dump. It should explain what the formula represents, when it applies, and what changes when inputs change.
+
+### 5.2 `logits_intuition`
+
+An Intuition asset builds a mental model of how an operation or process behaves.
+
+Required:
+
+- one clear process or mechanism;
+- an initial state;
+- a meaningful sequence, dependency, or state transition;
+- a visible before/after state for every important step;
+- a reset/replay path;
+- at least one prediction checkpoint when prediction is appropriate;
+- an explanation of why the state changes.
+
+Preferred playgrounds include process traces, state machines, array/string traversal, decision trees, and causal graphs.
+
+An Intuition asset is not required to contain a code editor. It should make the process understandable before code is written.
+
+### 5.3 `logits_microCode`
+
+A Micro Challenge checks whether the learner can express one small concept in Python.
+
+Required:
+
+- a narrow prompt;
+- exact function signature or stdin/stdout format;
+- starter code;
+- public testcases;
+- reference solution for validation;
+- time/output limits or an inherited runner policy;
+- hints that do not immediately reveal the solution;
+- skill IDs it practices.
+
+Use `microcode-contract.md` for the complete task, testcase, and execution rules.
+
+A Micro Challenge should normally test one primary skill and at most a small number of tightly coupled secondary skills. Do not put an entire multi-step algorithmic problem into a Micro Challenge.
+
+## 6. AI generation contract
+
+AI is a content authoring assistant, not the authority that publishes content or grades code.
+
+### Generation inputs
+
+Provide the model with:
+
+- repository and asset type;
+- intended title and learning objective;
+- learner level and known prerequisites;
+- allowed categories and existing skill IDs;
+- relevant neighboring assets to avoid duplication;
+- exact schema version;
+- allowed playground renderer families;
+- any domain assumptions or reference sources supplied by the author.
+
+### Generation outputs
+
+The model must produce:
+
+1. `meta.json` with stable IDs and explicit skill links;
+2. `content.md` following `template.md` for Math/Intuition;
+3. `playground.json` where an interaction is required;
+4. type-specific code and tests for Micro Challenges;
+5. an author/reviewer note listing assumptions, edge cases checked, and any uncertain facts.
+
+### Hard constraints
+
+- Do not invent external resources, citations, benchmark values, or facts.
+- Do not invent a new skill ID when an existing skill already represents the same capability. Propose a new ID only with a definition and reason.
+- Do not turn related concepts into required prerequisites without evidence.
+- Do not pad content with motivational language, repeated summaries, generic analogies, or decorative questions.
+- Do not create a playground with vague behavior. Specify state, controls, transformations, outputs, and reset behavior.
+- Verify every worked calculation and practice answer.
+- State domains and constraints exactly. Do not quietly assume inputs are positive, non-empty, sorted, or unique.
+- Use precise examples; include boundary cases where they teach something.
+- Do not generate code tasks that ask learners to implement several unrelated skills at once.
+- Do not expose private tests or reference solutions in client-facing files.
+- Do not mark an asset as published from the generation step.
+
+### Writing quality threshold
+
+A generated asset is rejected when:
+
+- its objective cannot be stated in one sentence;
+- the explanation does not support the playground or practice;
+- the playground does not teach the objective;
+- examples are trivial repetitions or cannot be independently verified;
+- a learner could interpret the task in multiple valid but incompatible ways;
+- its tests do not cover the stated domain;
+- it duplicates an existing asset without a clearly different learning purpose;
+- it introduces jargon without defining it;
+- it uses a title that promises more than the asset teaches.
+
+## 7. Fixed authoring and publishing flow
+
+```mermaid
+flowchart TD
+    A["Choose one learning objective"] --> B["Check existing assets and skill IDs"]
+    B --> C["Generate type-specific draft"]
+    C --> D["Validate metadata and file structure"]
+    D --> E["Validate content, formulas, examples, and links"]
+    E --> F["Validate playground or Python tests"]
+    F --> G["Reviewer checks pedagogy and correctness"]
+    G --> H["Approve and publish asset version"]
+    H --> I["Index asset and verified skill relationships"]
+    I --> J["Make it available to Logits recommendations"]
+```
+
+### Stage requirements
+
+1. **Choose objective:** one outcome, not a broad chapter.
+2. **Check existing library:** search existing assets and skill IDs before generation.
+3. **Generate:** use the correct repo-specific template.
+4. **Schema validation:** reject missing fields, invalid enum values, duplicate IDs, and broken paths.
+5. **Content validation:** check mathematical correctness, notation, examples, constraints, and links.
+6. **Interaction/execution validation:** run the playground schema validator or execute Micro Challenge reference solution against tests.
+7. **Review:** inspect learning progression and UI behavior, not just grammar.
+8. **Publish:** assign a version and mark the asset published only after all checks pass.
+9. **Index:** CI updates the repository manifest; Logits compares manifest versions/hashes, then adds the asset and verified edges incrementally. Do not rebuild the entire knowledge graph for one asset.
+
+## 8. Validation and CI checklist
+
+### Shared
+
+- [ ] `meta.json` parses and matches the declared schema version.
+- [ ] `id` is unique across the relevant asset namespace.
+- [ ] Repository name and metadata `type` match.
+- [ ] Slug and directory name are stable and consistent.
+- [ ] Primary category is from the allowed list.
+- [ ] All skill IDs exist or are proposed through an explicit review path.
+- [ ] Prerequisite edges have provenance and pass cycle detection.
+- [ ] Markdown links and local media references resolve.
+- [ ] Content contains no unresolved placeholders.
+- [ ] Asset version and content hash are recorded.
+
+### Math
+
+- [ ] Every formula has defined symbols and domain restrictions.
+- [ ] Worked examples have been recalculated independently.
+- [ ] Practice answers have been checked independently.
+- [ ] Rounding and numeric tolerance are stated where needed.
+- [ ] Playground configuration is valid and deterministic.
+- [ ] Boundary values are represented.
+
+### Intuition
+
+- [ ] Every state and transition is defined.
+- [ ] The displayed trace matches the described process.
+- [ ] Step order is deterministic.
+- [ ] Reset returns to the declared initial state.
+- [ ] Prediction answers and explanations match the trace.
+
+### Micro Challenge
+
+- [ ] Starter code parses and exposes the declared entrypoint.
+- [ ] Reference solution passes all authoring tests.
+- [ ] Tests include normal, boundary, and relevant degenerate cases.
+- [ ] Private tests are not present in the public client bundle.
+- [ ] Execution constraints are compatible with the runner's limits.
+
+## 9. Versioning, edits, and archiving
+
+- Use semantic content versions or a simple monotonically increasing integer; choose one convention and apply it consistently.
+- A content change that affects the learner-visible meaning increments `version`.
+- A schema change increments `schema_version` independently.
+- Preserve old attempt history against the asset version that was used at the time.
+- Re-importing the same content hash must be idempotent.
+- Editing a skill relation should update only the affected graph neighborhood and recommendation cache.
+- Archived assets should not appear in new learning routes, but past learner evidence must remain queryable.
+- Existing in-progress routes should not be silently rearranged mid-activity; revalidate at a safe checkpoint.
+
+## 10. What the repository must not own
+
+The repositories should not own:
+
+- user progress or learner-specific mastery state;
+- recommendation ranking or learning-path generation;
+- frontend theme tokens or component source;
+- execution secrets or private runtime credentials;
+- final authority over whether a submission passed;
+- hidden judge data in a public repository.
+
+Those belong to Logits services or the private judge environment.
