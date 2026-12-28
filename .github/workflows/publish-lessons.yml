@@ -1,0 +1,78 @@
+name: Publish lessons
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Content/source/**"
+      - "src/**"
+      - "vendor/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/publish-lessons.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-lessons
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install build dependencies
+        run: npm ci
+
+      - name: Build lessons and manifest
+        id: build
+        run: |
+          TAG="lessons-v${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          BASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          node src/build.mjs \
+            --source-commit "${GITHUB_SHA}" \
+            --release "${TAG}" \
+            --release-base "${BASE_URL}"
+
+      - name: Check manifest contains built files
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const m = JSON.parse(fs.readFileSync('dist/manifest.json', 'utf8'));
+            if (!Array.isArray(m.lessons) || m.lessons.length === 0) throw new Error('manifest has no lessons');
+            for (const f of m.files) {
+              if (!fs.existsSync('dist/release/' + f.path.replace(/[^A-Za-z0-9._-]/g, '__'))) {
+                throw new Error('missing release asset for ' + f.path);
+              }
+            }
+            console.log('manifest ok:', m.lessons.length, 'lesson(s),', m.files.length, 'file(s)');
+          "
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lessons-${{ steps.build.outputs.tag }}
+          path: dist/
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.build.outputs.tag }}"
+          gh release create "$TAG" dist/manifest.json dist/release/* \
+            --title "Lessons ${TAG}" \
+            --notes "Built from ${GITHUB_SHA} by GitHub Actions." \
+            --latest

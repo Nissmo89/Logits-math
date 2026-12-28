@@ -1,0 +1,23 @@
+{
+  "name": "logits_math_lessons",
+  "version": "1.0.0",
+  "description": "Markdown lesson source and build pipeline for Logits math lessons",
+  "private": true,
+  "scripts": {
+    "build": "node src/build.mjs",
+    "validate": "node src/build.mjs --out-dir .build-check"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "katex": "^0.19.3",
+    "rehype-stringify": "^10.0.1",
+    "remark-directive": "^4.0.0",
+    "remark-frontmatter": "^5.0.0",
+    "remark-math": "^6.0.0",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "unified": "^11.0.5",
+    "yaml": "^2.9.1"
+  }
+}
