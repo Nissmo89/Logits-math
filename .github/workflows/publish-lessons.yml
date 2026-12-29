@@ -5,8 +5,8 @@ on:
     branches: [main]
     paths:
       - "Content/source/**"
-      - "src/**"
       - "vendor/**"
+      - ".gitmodules"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/publish-lessons.yml"
@@ -25,15 +25,18 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: vendor/logitsmd/package-lock.json
 
-      - name: Install build dependencies
-        run: npm ci
+      - name: Install compiler dependencies
+        run: npm ci --prefix vendor/logitsmd
 
       - name: Build lessons and manifest
         id: build
@@ -41,7 +44,10 @@ jobs:
           TAG="lessons-v${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
           BASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          node src/build.mjs \
+          node vendor/logitsmd/bin/build.mjs \
+            --source-dir "${GITHUB_WORKSPACE}/Content/source" \
+            --out-dir "${GITHUB_WORKSPACE}/dist" \
+            --repository "${{ github.event.repository.name }}" \
             --source-commit "${GITHUB_SHA}" \
             --release "${TAG}" \
             --release-base "${BASE_URL}"

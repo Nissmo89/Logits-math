@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "modulo-and-remainders",
+  "type": "math",
+  "slug": "modulo-and-remainders",
+  "title": "Modulo and Remainders",
+  "summary": "Understand what a remainder tells you after integer division and how it changes when the dividend or divisor changes.",
+  "difficulty": "foundational",
+  "primary_category": "math",
+  "tags": ["arithmetic", "remainders", "number-theory", "modulo"],
+  "skills": [
+    {
+      "id": "modulo",
+      "relationship": "teaches",
+      "importance": "primary"
+    },
+    {
+      "id": "integer-division",
+      "relationship": "teaches",
+      "importance": "secondary"
+    }
+  ],
+  "prerequisites": [
+    {
+      "skill_id": "multiplication",
+      "required": false,
+      "provenance": "author_verified"
+    }
+  ],
+  "playground": {
+    "id": "modulo-explorer",
+    "config": "index.html"
+  },
+  "presentation": "custom_page",
+  "entry": "index.html",
+  "version": 1,
+  "status": "draft",
+  "created_at": "2026-12-25T00:00:00Z",
+  "updated_at": "2026-12-25T00:00:00Z"
+}

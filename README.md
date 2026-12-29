@@ -3,10 +3,12 @@
 This repository owns the authored Markdown lessons and the build/publish pipeline that delivers them to the Logits app.
 
 - `Content/source/**/*.md` — authored lesson source. This is the hand-edited input.
-- `src/build.mjs` — validates Markdown lessons and emits built HTML pages, shared CSS/JS/fonts, and `manifest.json`.
+- `vendor/logitsmd/` — git submodule pinned to the shared [`logitsmd`](https://github.com/Nissmo89/LogitsMD) compiler. It validates Markdown lessons and emits built HTML pages, shared CSS/JS/fonts, and `manifest.json`.
 - `.github/workflows/publish-lessons.yml` — continuous delivery. On every push to `main` it builds the lessons and publishes an immutable GitHub Release containing `manifest.json` and all built files.
 
 Logits never compiles Markdown and never reads raw source files from this repository. It fetches the `manifest.json` from the latest GitHub Release, verifies every built file's size and SHA-256, caches the files locally, and serves them from its `/lessons/` route.
+
+Lessons use renderer `1.0` unless their frontmatter opts into a newer version. Renderer `1.1` adds plug-in playground components (`::matmul` and `::dot`); see `vendor/logitsmd/KEYWORDS.md` for the authoring syntax.
 
 ## Author a lesson
 
@@ -83,6 +85,7 @@ Compute the value.
 | `estimated_minutes` | Optional | Positive integer; defaults to `5`. |
 | `version` | Optional | Positive integer; defaults to `1`. Increment it when changing practice questions/answers so Logits resets saved answers for that lesson. |
 | `track` | Optional | Display grouping such as a learning track. |
+| `renderer` | Optional | Quoted string selecting the compiler renderer, e.g. `renderer: "1.1"`. Defaults to `1.0`. |
 
 ### Body directives
 
@@ -90,6 +93,7 @@ Top-level blocks must appear in this order (some may repeat, e.g. multiple `:::p
 
 - `:::concept` — Markdown explanation with TeX (`$...$`, `$$...$$`). TeX is validated at build time.
 - `:::playground` — prose plus one fenced ```` ```kg ```` YAML block. Allowed `kg` keys: `params`, `calcs`, `layout`, `colors`, `aspectRatio`. Expressions are allow-listed (no HTML, JavaScript, or unsafe identifiers). Add `::readout{label="..." value="calcName" digits=2}` leaf directives for displayed `calcs` values.
+  - With `renderer: "1.1"`, a playground may also use components such as `::matmul{a="1 2; 3 4" b="5 6; 7 8"}` or `::dot{a="1 2 3" b="4 -1 2"}`. See `vendor/logitsmd/KEYWORDS.md` for attribute limits and examples.
 - `:::example{title="..."}` — worked example content.
 - `:::practice{type="choice" id="..."}` — choice question with a Markdown checklist; exactly one item must be marked `[x]`.
 - `:::practice{type="numeric" id="..." answer="11" tolerance="0"}` — numeric question; `answer` is required, `tolerance` defaults to `1e-6`.
@@ -103,24 +107,35 @@ Links and images must use `http(s)://` URLs. Build failures report the source fi
 
 ## Build locally
 
-Requirements: Node.js 22+ and npm.
+Requirements: Node.js 22+, npm, and Git (to initialize the submodule).
 
 ```powershell
 cd C:\Users\khali\Code\logits_assets_repo\logits_math
-npm ci
+git submodule update --init --recursive
+npm ci --prefix vendor/logitsmd
 npm run build
 ```
 
-`npm run build` writes `dist/` (gitignored and not committed):
+The compiler lives in the `vendor/logitsmd` submodule and keeps its own dependencies in `vendor/logitsmd/node_modules`. `npm run build` invokes the CLI from this repository:
+
+```powershell
+node vendor/logitsmd/bin/build.mjs `
+  --source-dir ../../Content/source `
+  --out-dir ../../dist `
+  --repository logits_math
+```
+
+The CLI resolves relative `--source-dir`/`--out-dir` paths against `vendor/logitsmd`, hence the `../../` prefix. It writes `dist/` (gitignored and not committed):
 
 ```text
-dist/<lesson-id>.html              page shell with embedded lesson JSON
-dist/assets/v1/core.css            shared CSS (including KaTeX CSS and theme)
-dist/assets/v1/core.js             shared runtime (KaTeX + lesson runtime)
-dist/assets/v1/graph.css|graph.js  included for lessons with a playground
-dist/assets/v1/fonts/...           bundled fonts
-dist/assets/v1/*LICENSE*           bundled license files
-dist/manifest.json                 discovery manifest for Logits
+dist/<lesson-id>.html                 page shell with embedded lesson JSON
+dist/assets/v1/core.css               shared CSS (including KaTeX CSS and theme)
+dist/assets/v1/core.js                shared runtime (KaTeX + lesson runtime)
+dist/assets/v1/graph.css|graph.js     included for 1.0 lessons with a playground
+dist/assets/v1/fonts/...              bundled fonts
+dist/assets/v1/*LICENSE*              bundled license files
+dist/assets/v1.1/...                  only if a lesson uses renderer 1.1
+dist/manifest.json                    discovery manifest for Logits
 ```
 
 `npm run validate` runs the same build into `.build-check/` (also gitignored) without touching `dist/`.
@@ -128,7 +143,7 @@ dist/manifest.json                 discovery manifest for Logits
 To test the exact GitHub Release layout locally:
 
 ```powershell
-node src/build.mjs `
+npm run build -- `
   --source-commit local-test `
   --release lessons-v1.1 `
   --release-base http://127.0.0.1:8872
@@ -141,7 +156,7 @@ With `--release-base`, the builder also writes flat upload-ready copies to `dist
 `dist/manifest.json` contains:
 
 - Top level: `schemaVersion` (`1`), `repository`, `assetType`, `sourceCommit`, `release`, `generatedAt`.
-- `lessons[]`: `id`, `type`, `title`, `summary`, `difficulty`, `primaryCategory`, `tags`, `skills`, `estimatedMinutes`, `version`, `entry`, `size`, `sha256`, `contentHash`, `track`.
+- `lessons[]`: `id`, `type`, `title`, `summary`, `difficulty`, `primaryCategory`, `tags`, `skills`, `estimatedMinutes`, `version`, `entry`, `size`, `sha256`, `contentHash`, `track`, `rendererVersion`.
 - `files[]`: `path` (logical cache path), `url` (download URL; relative for local builds, immutable release URL for CI builds), `size`, `sha256`.
 
 The builder scans and validates all Markdown files before writing anything, rejects duplicate lesson IDs, sorts lessons and file entries deterministically, and includes every built file in `files[]`.
@@ -160,23 +175,26 @@ Publish a new/updated lesson:
 ```powershell
 cd C:\Users\khali\Code\logits_assets_repo\logits_math
 npm run validate
-git add Content/source src vendor package.json package-lock.json .github/workflows/publish-lessons.yml .gitignore README.md
+git add Content/source package.json package-lock.json .gitmodules vendor/logitsmd .github/workflows/publish-lessons.yml .gitignore README.md
 git commit -m "Add lesson title"
 git push origin main
 ```
 
 You can also trigger a rebuild without a source change from the GitHub **Actions** tab → **Publish lessons** → **Run workflow**.
 
+To update the compiler, check out the desired commit in the submodule (or run `git submodule update --remote vendor/logitsmd`), verify `npm run validate`, and commit the updated `vendor/logitsmd` gitlink in this repository. Remember to push the corresponding `logitsmd` commit to `Nissmo89/LogitsMD` so CI can check out the submodule.
+
 ### What the workflow does
 
-`.github/workflows/publish-lessons.yml` runs on pushes to `main` that touch `Content/source/**`, `src/**`, `vendor/**`, `package.json`, `package-lock.json`, or the workflow file, plus manual dispatch. It:
+`.github/workflows/publish-lessons.yml` runs on pushes to `main` that touch `Content/source/**`, `vendor/**`, `.gitmodules`, `package.json`, `package-lock.json`, or the workflow file, plus manual dispatch. It:
 
-1. Checks out the repo and installs Node.js 22 with `npm ci`.
-2. Computes an immutable release tag `lessons-v${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}` and the release URL base `https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}`.
-3. Runs `node src/build.mjs --source-commit "$GITHUB_SHA" --release "$TAG" --release-base "$BASE_URL"`.
-4. Validates that `dist/manifest.json` lists lessons and that every flat release asset exists.
-5. Uploads the full `dist/` folder as a workflow artifact.
-6. Runs `gh release create "$TAG" dist/manifest.json dist/release/* --latest ...`, creating a release whose assets include `manifest.json` and every built file.
+1. Checks out the repo with submodules (`submodules: recursive`) and installs Node.js 22 with npm caching keyed on `vendor/logitsmd/package-lock.json`.
+2. Installs the compiler dependencies inside the submodule with `npm ci --prefix vendor/logitsmd`.
+3. Computes an immutable release tag `lessons-v${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}` and the release URL base `https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}`.
+4. Runs `node vendor/logitsmd/bin/build.mjs --source-dir "$GITHUB_WORKSPACE/Content/source" --out-dir "$GITHUB_WORKSPACE/dist" --repository "${{ github.event.repository.name }}" --source-commit "$GITHUB_SHA" --release "$TAG" --release-base "$BASE_URL"`.
+5. Validates that `dist/manifest.json` lists lessons and that every flat release asset exists.
+6. Uploads the full `dist/` folder as a workflow artifact.
+7. Runs `gh release create "$TAG" dist/manifest.json dist/release/* --latest ...`, creating a release whose assets include `manifest.json` and every built file.
 
 The `--latest` flag makes GitHub's `/releases/latest/download/...` URL resolve to this release. The stable manifest URL consumed by Logits is:
 

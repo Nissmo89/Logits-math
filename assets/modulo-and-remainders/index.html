@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Modulo and Remainders — Logits Math</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="lesson" id="lesson">
+    <header class="lesson-header">
+      <ul class="meta-pills" aria-label="Lesson metadata">
+        <li class="pill pill-difficulty"><span class="warning-dot" aria-hidden="true"></span>Foundational</li>
+        <li class="pill">Math</li>
+        <li class="pill">Math lesson</li>
+      </ul>
+      <div class="title-row">
+        <h1>Modulo and Remainders</h1>
+        <button type="button" class="btn btn-quiet" id="reset-lesson">Reset activity</button>
+      </div>
+      <p class="lesson-lead">Find the remainder after integer division, and see how it changes when the dividend or the divisor changes.</p>
+    </header>
+
+    <!-- CONCEPT -->
+    <section class="card concept-card" aria-labelledby="concept-heading">
+      <div class="card-inner">
+        <h2 class="section-label" id="concept-heading">Concept</h2>
+
+        <h3 class="subheading">Key idea</h3>
+        <p>When you divide a whole number <span class="mono">n</span> by a positive whole number <span class="mono">d</span>, you pack <span class="mono">n</span> into as many full groups of size <span class="mono">d</span> as possible. The number of full groups is the <strong>quotient</strong> <span class="mono">q</span>. The items that cannot fill another group are the <strong>remainder</strong> <span class="mono">r</span>.</p>
+        <p>Because a remainder is always smaller than one full group, it must satisfy <span class="mono">0 ≤ r &lt; d</span>. If you have <span class="mono">d</span> or more left over, another full group would fit. Changing <span class="mono">d</span> changes the group size, so it can change both the quotient and the remainder.</p>
+
+        <h3 class="subheading">Important terms</h3>
+        <div class="table-wrap">
+          <table class="terms-table">
+            <thead>
+              <tr><th scope="col">Term</th><th scope="col">Meaning</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Dividend</strong> <span class="mono">n</span></td><td>The number being divided into groups.</td></tr>
+              <tr><td><strong>Divisor</strong> <span class="mono">d</span></td><td>The size of each group. Must be a positive integer (<span class="mono">d &gt; 0</span>).</td></tr>
+              <tr><td><strong>Quotient</strong> <span class="mono">q</span></td><td>How many full groups of size <span class="mono">d</span> fit inside <span class="mono">n</span>.</td></tr>
+              <tr><td><strong>Remainder</strong> <span class="mono">r</span></td><td>What is left after removing those full groups. Written <span class="mono">n mod d</span>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="subheading">Formula</h3>
+        <pre class="formula" aria-label="n equals q times d plus r, where 0 is less than or equal to r and r is less than d, for d greater than 0"><code>n = q × d + r        with  0 ≤ r &lt; d  and  d &gt; 0</code></pre>
+        <p class="formula-note">Here <span class="mono">n</span> is a whole number (<span class="mono">n ≥ 0</span>), <span class="mono">d</span> is a positive whole number, <span class="mono">q</span> is the whole-number quotient, and <span class="mono">r = n mod d</span> is the remainder.</p>
+
+        <aside class="remember">
+          <strong>Remember:</strong> Adding the divisor to <span class="mono">n</span> adds exactly one full group, so the remainder <span class="mono">n mod d</span> stays the same. Adding a multiple of <span class="mono">d</span>, such as <span class="mono">2d</span>, also leaves the remainder unchanged.
+        </aside>
+      </div>
+    </section>
+
+    <!-- PLAYGROUND -->
+    <section class="card playground-card" aria-labelledby="playground-heading">
+      <div class="section-head">
+        <h2 class="section-label" id="playground-heading">Playground</h2>
+        <button type="button" class="btn btn-quiet btn-small" id="reset-playground">Reset playground</button>
+      </div>
+      <p class="playground-instruction" id="playground-instruction">Change the number of items <span class="mono">n</span> and the group size <span class="mono">d</span>. Watch how many full groups form and how many items are left over.</p>
+
+      <div class="playground-stage">
+        <div class="groups-view" id="groups-view" aria-hidden="true"></div>
+        <p class="groups-summary" id="groups-summary"></p>
+
+        <div class="number-line" id="number-line"></div>
+
+        <div class="equation-panel">
+          <p class="equation" id="equation" aria-live="polite"></p>
+          <dl class="derived-grid">
+            <div class="derived-item">
+              <dt>Quotient <span class="mono">q</span></dt>
+              <dd id="derived-q">3</dd>
+            </div>
+            <div class="derived-item">
+              <dt>Remainder <span class="mono">r</span></dt>
+              <dd id="derived-r">2</dd>
+            </div>
+            <div class="derived-item">
+              <dt>Check</dt>
+              <dd id="derived-check">3 × 5 + 2 = 17</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="control-group">
+          <div class="control-head">
+            <label for="n-range">Number of items <span class="mono">n</span></label>
+            <input class="control-number" id="n-number" type="number" inputmode="numeric" min="0" max="48" step="1" value="17" aria-label="Exact value of n, from 0 to 48">
+          </div>
+          <input class="control-range" id="n-range" type="range" min="0" max="48" step="1" value="17" aria-describedby="n-domain">
+          <p class="helper" id="n-domain">Whole number from 0 to 48. Arrow keys step by 1.</p>
+          <p class="invalid-message" id="n-invalid" role="alert" hidden></p>
+        </div>
+        <div class="control-group">
+          <div class="control-head">
+            <label for="d-range">Group size <span class="mono">d</span></label>
+            <input class="control-number" id="d-number" type="number" inputmode="numeric" min="1" max="12" step="1" value="5" aria-label="Exact value of d, from 1 to 12">
+          </div>
+          <input class="control-range" id="d-range" type="range" min="1" max="12" step="1" value="5" aria-describedby="d-domain">
+          <p class="helper" id="d-domain">Whole number from 1 to 12. Arrow keys step by 1.</p>
+          <p class="invalid-message" id="d-invalid" role="alert" hidden></p>
+        </div>
+      </div>
+
+      <div class="prediction-panel" aria-labelledby="prediction-title">
+        <h3 class="subheading" id="prediction-title">Predict <span class="optional-tag">Optional</span></h3>
+        <p id="prediction-prompt">If <span class="mono">n</span> increases by <span class="mono">d</span> (one whole group), what happens to the remainder <span class="mono">r</span>?</p>
+        <fieldset class="option-list option-list-compact" id="prediction-options">
+          <legend class="visually-hidden">Choose one prediction</legend>
+          <label class="option-row"><input type="radio" name="prediction" value="same"><span>It stays the same</span></label>
+          <label class="option-row"><input type="radio" name="prediction" value="plus1"><span>It increases by 1</span></label>
+          <label class="option-row"><input type="radio" name="prediction" value="zero"><span>It becomes 0</span></label>
+        </fieldset>
+        <div class="practice-actions">
+          <button type="button" class="btn btn-primary" id="prediction-check" disabled>Check prediction</button>
+        </div>
+        <p class="helper">This prediction is formative and is not required to complete the lesson.</p>
+        <div class="practice-feedback" id="prediction-feedback" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- WORKED EXAMPLE -->
+    <details class="card worked-card" id="worked-example">
+      <summary class="worked-summary">
+        <span class="worked-heading">
+          <span class="section-label">Worked example</span>
+          <span class="worked-prompt">Find the quotient and remainder for <span class="mono">47 ÷ 6</span>, then write <span class="mono">47 mod 6</span>.</span>
+        </span>
+        <span class="worked-toggle" aria-hidden="true">Show steps</span>
+      </summary>
+      <div class="worked-body">
+        <h3 class="subheading">Solution</h3>
+        <p><strong>Step 1 — Find the largest multiple of 6 that is at most 47.</strong> The multiples of 6 are 6, 12, 18, 24, 30, 36, 42, 48. The largest one below 47 is 42, and <span class="mono">6 × 7 = 42</span>, so the quotient is 7.</p>
+        <pre class="step-code"><code>6 × 7 = 42 ≤ 47 &lt; 48 = 6 × 8
+q = 7</code></pre>
+        <p><strong>Step 2 — Subtract to find what is left over.</strong> Remove the 42 items that form 7 full groups of 6.</p>
+        <pre class="step-code"><code>r = 47 − 42 = 5</code></pre>
+        <p><strong>Step 3 — Check the remainder.</strong> The leftover 5 is less than the group size 6, so no more full groups fit. Then verify the original number.</p>
+        <pre class="step-code"><code>0 ≤ 5 &lt; 6
+6 × 7 + 5 = 42 + 5 = 47</code></pre>
+        <h3 class="subheading">Answer</h3>
+        <pre class="step-code"><code>47 = 6 × 7 + 5
+47 mod 6 = 5</code></pre>
+        <aside class="remember"><strong>Why this works:</strong> Dividing into groups of 6 removes whole multiples of 6. The remainder is exactly the part that cannot form another group, which is why it must be smaller than 6.</aside>
+      </div>
+    </details>
+
+    <!-- PRACTICE -->
+    <section class="practice-section" aria-labelledby="practice-heading">
+      <div class="practice-head">
+        <h2 class="section-label" id="practice-heading">Practice</h2>
+        <p class="practice-progress" id="practice-progress">0 of 3 required questions solved</p>
+      </div>
+
+      <div class="completion-banner" id="completion-banner" role="status" hidden>
+        <span class="check-icon" aria-hidden="true">✓</span>
+        <div>
+          <p class="completion-title">Lesson complete</p>
+          <p class="completion-body">You solved all 3 required questions on modulo and remainders.</p>
+        </div>
+      </div>
+
+      <!-- Practice 1 — Recognize -->
+      <article class="card practice-card" id="card-recognize" data-activity="recognize" aria-labelledby="recognize-title">
+        <header class="practice-meta">
+          <p class="practice-counter">Practice 1 of 3</p>
+          <span class="status-pill" id="recognize-status">Not started</span>
+        </header>
+        <h3 class="practice-question" id="recognize-title">For a positive divisor <span class="mono">d</span>, which set describes every possible remainder <span class="mono">n mod d</span>?</h3>
+        <fieldset class="option-list" id="recognize-options">
+          <legend class="visually-hidden">Choose one answer</legend>
+          <label class="option-row"><input type="radio" name="recognize" value="a"><span>0, 1, 2, …, <span class="mono">d − 1</span></span></label>
+          <label class="option-row"><input type="radio" name="recognize" value="b"><span>1, 2, 3, …, <span class="mono">d</span></span></label>
+          <label class="option-row"><input type="radio" name="recognize" value="c"><span>0, 1, 2, …, <span class="mono">n</span></span></label>
+          <label class="option-row"><input type="radio" name="recognize" value="d"><span>Any integer, including negative numbers</span></label>
+        </fieldset>
+        <div class="practice-feedback" id="recognize-feedback" role="status" aria-live="polite"></div>
+        <div class="practice-actions">
+          <button type="button" class="btn btn-primary" id="recognize-check" disabled>Check answer</button>
+          <button type="button" class="btn" id="recognize-hint">Show hint</button>
+        </div>
+        <div class="hint-box" id="recognize-hint-box" hidden></div>
+      </article>
+
+      <!-- Practice 2 — Apply -->
+      <article class="card practice-card" id="card-apply" data-activity="apply" aria-labelledby="apply-title">
+        <header class="practice-meta">
+          <p class="practice-counter">Practice 2 of 3</p>
+          <span class="status-pill" id="apply-status">Not started</span>
+        </header>
+        <h3 class="practice-question" id="apply-title">What is <span class="mono">47 mod 6</span>?</h3>
+        <div class="answer-field">
+          <label class="field-label" for="apply-input">Your answer (exact integer)</label>
+          <input class="answer-input" id="apply-input" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 5" aria-describedby="apply-help apply-feedback">
+          <p class="helper" id="apply-help">Enter the remainder as a whole number. Exact match, no rounding.</p>
+        </div>
+        <div class="practice-feedback" id="apply-feedback" role="status" aria-live="polite"></div>
+        <div class="practice-actions">
+          <button type="button" class="btn btn-primary" id="apply-check" disabled>Check answer</button>
+          <button type="button" class="btn" id="apply-hint">Show hint</button>
+        </div>
+        <div class="hint-box" id="apply-hint-box" hidden></div>
+      </article>
+
+      <!-- Practice 3 — Transfer -->
+      <article class="card practice-card" id="card-transfer" data-activity="transfer" aria-labelledby="transfer-title">
+        <header class="practice-meta">
+          <p class="practice-counter">Practice 3 of 3</p>
+          <span class="status-pill" id="transfer-status">Not started</span>
+        </header>
+        <h3 class="practice-question" id="transfer-title">A whole number <span class="mono">n</span> leaves remainder 4 when divided by 7. What is the remainder when <span class="mono">n + 14</span> is divided by 7?</h3>
+        <div class="answer-field">
+          <label class="field-label" for="transfer-input">Your answer (exact integer)</label>
+          <input class="answer-input" id="transfer-input" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 4" aria-describedby="transfer-help transfer-feedback">
+          <p class="helper" id="transfer-help">Enter the new remainder as a whole number. Exact match, no rounding.</p>
+        </div>
+        <div class="practice-feedback" id="transfer-feedback" role="status" aria-live="polite"></div>
+        <div class="practice-actions">
+          <button type="button" class="btn btn-primary" id="transfer-check" disabled>Check answer</button>
+          <button type="button" class="btn" id="transfer-hint">Show hint</button>
+        </div>
+        <div class="hint-box" id="transfer-hint-box" hidden></div>
+      </article>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

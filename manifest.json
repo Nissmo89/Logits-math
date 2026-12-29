@@ -1,0 +1,16 @@
+{
+  "manifest_schema_version": 1,
+  "repository": "logits_math",
+  "asset_type": "math",
+  "generated_at": "2026-12-25T00:00:00Z",
+  "assets": [
+    {
+      "id": "modulo-and-remainders",
+      "version": 1,
+      "path": "assets/modulo-and-remainders/",
+      "meta": "assets/modulo-and-remainders/meta.json",
+      "entry": "assets/modulo-and-remainders/index.html",
+      "content_hash": "sha256:ea2f05a05040bca744621f3f8d792a26839f3709a9c3cd5dd27bb15c5e723378"
+    }
+  ]
+}
