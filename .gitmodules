@@ -1,3 +1,4 @@
 [submodule "vendor/logitsmd"]
 	path = vendor/logitsmd
 	url = https://github.com/Nissmo89/LogitsMD.git
+	branch = main

@@ -111,7 +111,7 @@ Requirements: Node.js 22+, npm, and Git (to initialize the submodule).
 
 ```powershell
 cd C:\Users\khali\Code\logits_assets_repo\logits_math
-git submodule update --init --recursive
+git submodule update --remote --init --recursive
 npm ci --prefix vendor/logitsmd
 npm run build
 ```
@@ -182,19 +182,20 @@ git push origin main
 
 You can also trigger a rebuild without a source change from the GitHub **Actions** tab → **Publish lessons** → **Run workflow**.
 
-To update the compiler, check out the desired commit in the submodule (or run `git submodule update --remote vendor/logitsmd`), verify `npm run validate`, and commit the updated `vendor/logitsmd` gitlink in this repository. Remember to push the corresponding `logitsmd` commit to `Nissmo89/LogitsMD` so CI can check out the submodule.
+The submodule is configured with `branch = main` in `.gitmodules`. The publish workflow updates `vendor/logitsmd` to the latest `Nissmo89/LogitsMD` `main` commit on every run, so new lessons always build with the newest compiler. Locally, run `git submodule update --remote vendor/logitsmd` to move the checkout to the latest compiler; verify `npm run validate`, and commit the updated `vendor/logitsmd` gitlink if you want plain checkouts to record that revision.
 
 ### What the workflow does
 
 `.github/workflows/publish-lessons.yml` runs on pushes to `main` that touch `Content/source/**`, `vendor/**`, `.gitmodules`, `package.json`, `package-lock.json`, or the workflow file, plus manual dispatch. It:
 
-1. Checks out the repo with submodules (`submodules: recursive`) and installs Node.js 22 with npm caching keyed on `vendor/logitsmd/package-lock.json`.
-2. Installs the compiler dependencies inside the submodule with `npm ci --prefix vendor/logitsmd`.
-3. Computes an immutable release tag `lessons-v${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}` and the release URL base `https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}`.
-4. Runs `node vendor/logitsmd/bin/build.mjs --source-dir "$GITHUB_WORKSPACE/Content/source" --out-dir "$GITHUB_WORKSPACE/dist" --repository "${{ github.event.repository.name }}" --source-commit "$GITHUB_SHA" --release "$TAG" --release-base "$BASE_URL"`.
-5. Validates that `dist/manifest.json` lists lessons and that every flat release asset exists.
-6. Uploads the full `dist/` folder as a workflow artifact.
-7. Runs `gh release create "$TAG" dist/manifest.json dist/release/* --latest ...`, creating a release whose assets include `manifest.json` and every built file.
+1. Checks out the repository, then runs `git submodule update --remote --init vendor/logitsmd` to fetch the latest LogitsMD `main` commit and logs the commit hash used.
+2. Installs Node.js 22 with npm caching keyed on the updated `vendor/logitsmd/package-lock.json`.
+3. Installs the compiler dependencies inside the submodule with `npm ci --prefix vendor/logitsmd`.
+4. Computes an immutable release tag `lessons-v${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}` and the release URL base `https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}`.
+5. Runs `node vendor/logitsmd/bin/build.mjs --source-dir "$GITHUB_WORKSPACE/Content/source" --out-dir "$GITHUB_WORKSPACE/dist" --repository "${{ github.event.repository.name }}" --source-commit "$GITHUB_SHA" --release "$TAG" --release-base "$BASE_URL"`.
+6. Validates that `dist/manifest.json` lists lessons and that every flat release asset exists.
+7. Uploads the full `dist/` folder as a workflow artifact.
+8. Runs `gh release create "$TAG" dist/manifest.json dist/release/* --latest ...`, creating a release whose assets include `manifest.json` and every built file.
 
 The `--latest` flag makes GitHub's `/releases/latest/download/...` URL resolve to this release. The stable manifest URL consumed by Logits is:
 
